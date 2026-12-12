@@ -226,14 +226,12 @@ h3{font-size:.82rem;margin:0 0 7px}
 </section><section class="card" id="classification-panel">
 <h2>Civic classifier</h2><details id="review-options" hidden>
 <summary>Review a resident report</summary>
-<p class="mut">Gridline's trained model suggests a complaint category and attention level. You choose dispatch urgency yourself. Supported results require your confirmation before entering the simulator.</p>
+<p class="mut">The local classifier suggests a dispatch category. If configured, Adaption can review uncertain reports, Prune can classify text, and Gnani.ai can transcribe audio. Use sample reports for the demo.</p>
 <form id="review-form">
-<label id="provider-control" hidden>Classification source<select id="provider"><option value="auto">Gridline classifier</option><option value="prune">Prune</option></select></label>
+<label id="provider-control" hidden>Classification source<select id="provider"><option value="auto">Gridline classifier</option><option value="prune">Gemini explanation via Prune</option></select></label>
 <div id="voice-controls" hidden><label>Audio report<input id="voice-file" type="file" accept=".wav,.mp3,.ogg,.m4a,.aac,.flac"></label><button type="button" id="voice-submit" class="alt">Transcribe with Gnani.ai</button></div>
 <label>Resident report<textarea id="review-text" maxlength="2000" required placeholder="A water pipe burst near the school entrance."></textarea></label>
-<label>Dispatch urgency (you choose)<select id="review-urgency"><option value="1">1 · Low</option><option value="2">2 · Normal</option><option value="3" selected>3 · Elevated</option><option value="4">4 · High</option><option value="5">5 · Critical</option></select></label>
-<p class="mut">The AI predicts the complaint category. It does not predict urgency, so choose urgency yourself.</p>
-<button id="review-submit" type="submit">Classify complaint</button>
+<button id="review-submit" type="submit">Suggest a classification</button>
 </form>
 <p class="mut" id="review-result" role="status"></p>
 <button id="review-apply" type="button" class="alt" hidden>Apply suggestion to report</button>
@@ -256,18 +254,18 @@ h3{font-size:.82rem;margin:0 0 7px}
 <p id="summary" role="status"></p><dl id="quick-result"></dl><p class="map-note mut">Average minutes from report to repair start, for urgent repairs that started.</p>
 <button type="button" class="alt" id="view-results">View results and timeline</button></section>
 <aside class="benchmark-column"><section class="card"><h2>Benchmark · 30 shifts</h2><div id="bench-overview"></div><button type="button" id="open-benchmark" class="alt">Open benchmark</button></section>
-<section class="card"><h2>Classifier performance</h2><strong class="classifier-score">88.66%</strong><p class="mut">Accuracy on 48,648 held-out reports in the latest model evaluation. Results vary by category.</p>
-<h3>Evaluation summary</h3><div id="classifier-scores"></div></section></aside></div>
+<section class="card"><h2>Classifier performance</h2><strong class="classifier-score">90.66%</strong><p class="mut">Category accuracy on 24,830 held-out San Diego Get It Done reports.</p>
+<h3>F1 score by category</h3><div id="classifier-scores"></div></section></aside></div>
 <div id="v-info" hidden><section class="card"><h2>Results for this shift</h2><p class="key"><span>First-come, first-served</span><span>Gridline</span></p><div class="charts" id="mc"></div><div class="wrap"><table id="metrics"></table></div></section><section class="card"><h2>30 simulated shifts</h2><p class="mut">Runs both methods on 30 generated shifts.</p><button id="bench">Run benchmark</button><p id="benchmark-status" class="mut" role="status"></p><p class="key"><span>First-come, first-served</span><span>Gridline</span></p><div class="charts" id="bc"></div><div class="wrap"><table id="bt"></table></div></section><section class="card"><h2>Incidents (Gridline)</h2><div class="wrap"><table id="inc"></table></div></section><section class="card" id="crew-log" tabindex="-1"><h2>Dispatch log (Gridline)</h2><div class="wrap"><table id="log"></table></div></section></div>
 <div id="v-about" class="about" hidden>
 <section class="card"><h2>What is Gridline?</h2>
 <p>Gridline helps municipal dispatchers decide which incident needs attention first and which crew can respond. An urgent leak can arrive while every crew is already busy. Gridline can redirect a crew that is still travelling.</p></section>
 <section class="card"><h2>How it works</h2>
-<ol><li>A resident reports a problem.</li><li>Gridline AI suggests a complaint category; a person chooses dispatch urgency.</li><li>The dispatch simulator weighs crew skills, availability, travel time and repair deadlines.</li></ol></section>
+<ol><li>A resident reports a problem.</li><li>A classifier suggests a category and urgency.</li><li>The dispatch simulator weighs crew skills, availability, travel time and repair deadlines.</li></ol></section>
 <section class="card"><h2>Results</h2>
 <p id="about-benchmark"></p><button type="button" class="alt" id="about-results">See the 30-shift benchmark</button></section>
 <section class="card"><h2>Complaint classifier</h2>
-<p>The current Gridline classifier achieved 88.66% accuracy on 48,648 held-out reports in its latest evaluation (macro F1: 83.4%). It suggests complaint categories; a person chooses dispatch urgency and confirms before anything is sent to the simulator.</p></section>
+<p>The research classifier recorded 90.66% category accuracy on 24,830 held-out San Diego Get It Done reports. The local server can use that classifier to suggest values for the dispatch simulator. Review each suggestion before dispatching.</p></section>
 </div>
 </main>
 <script type="text/plain" id="engine">"""Gridline's dependency-free dispatch simulator. Time is measured in whole minutes."""
@@ -1051,7 +1049,7 @@ const benchmarkMetrics=[
  ['Crew travel per shift (km)','Crew travel per shift (km)',25,1],
 ];
 const scoreRow=(label,value,max,shown)=>`<div class="score-row"><span>${label}</span><div class="meter"><i style="width:${value/max*100}%"></i></div><strong>${shown}</strong></div>`;
- $('classifier-scores').innerHTML=[['Macro F1',83.4],['Weighted F1',89],['Code Compliance F1',59]]
+ $('classifier-scores').innerHTML=[['Waste',96],['Traffic',90],['Graffiti',89],['Roads',88],['Lighting',87],['Parks',85],['Drainage',67]]
   .map(([name,score])=>scoreRow(name,score,100,(score/100).toFixed(2))).join('');
  function benchmarkSummary(b){
  const fifo=b.fifo,grid=b.optimised,scale=Math.max(30,...[fifo[0],grid[0]]);
@@ -1231,19 +1229,26 @@ $('review-form').onsubmit=async event=>{
  try{
   const response=await fetch('/api/ai/review',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({report,provider:$('provider').value,urgency:Number($('review-urgency').value)}),signal:AbortSignal.timeout(22000),
+   body:JSON.stringify({report,provider:$('provider').value}),signal:AbortSignal.timeout(22000),
   });
   const result=await response.json();
   if(!response.ok)throw Error(result.error);
   reviewSuggestion=result.suggestion;
-  const local=result.local||{};
-  const score=typeof local.score==='number'?' · model score '+Math.round(local.score*100)+'%':'';
-  const attention=local.attention_level?' · attention: '+local.attention_level:'';
+  const source=({adaption:'Adaption',prune:'Prune',local:'Gridline classifier'})[result.source];
   if(reviewSuggestion){
-   status.textContent='Gridline AI classified this as '+local.predicted_category+score+attention+'. Dispatch mapping: '+nice(reviewSuggestion.category)+'. You selected urgency '+reviewSuggestion.urgency+'. Review it, then apply.';
+   status.textContent=source+' suggests '+nice(reviewSuggestion.category)+' at urgency '+reviewSuggestion.urgency+
+    '. Review it before applying.'+(result.request_id?' Request ID: '+result.request_id:'');
    $('review-apply').hidden=false;
   }else{
-   status.textContent='Gridline AI result: '+(local.predicted_category||'Needs Review')+score+attention+'. '+(result.message||'This result needs a human review and cannot be sent to the simulator automatically.');
+   const local=result.local?.predicted_category;
+   status.textContent=source+' could not match this report to a dispatch category.'+
+    (local?' The research model’s top category was '+local+'.':'')+' Use the report form.';
+  }
+  if(result.prune_explanation){
+   status.textContent+='\n\nGemini explanation (via Prune): '+result.prune_explanation;
+  }
+  if(result.prune_error){
+   status.textContent+='\n\n'+result.prune_error;
   }
  }catch(error){status.textContent='AI review is unavailable. You can fill in the report manually.';}
  finally{for(const id of ['review-submit','review-text','provider','voice-submit'])$(id).disabled=false;}
