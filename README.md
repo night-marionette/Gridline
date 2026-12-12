@@ -2,7 +2,21 @@
 
 Gridline helps municipal dispatchers decide which incident needs attention first and which crew can respond. A resident reports a problem, a classifier suggests a category and urgency, and the dispatch simulator weighs crew skills, availability, distance, and deadlines.
 
-## Demo
+## Complaint classifier
+
+The [classifier notebook](01_civicmodel.ipynb) trains a text model on public [San Diego Get It Done reports](https://seshat.datasd.org/get_it_done_reports/get_it_done_requests_closed_2026_datasd.csv). It uses TF-IDF to turn report text into features and logistic regression to predict one of seven service categories. After cleaning and deduplicating the reports, the notebook splits the 124,150 examples into 99,320 training reports and 24,830 held-out test reports.
+
+| Classification metric | Held-out result |
+| --- | ---: |
+| Accuracy | 90.66% |
+| Macro F1 | 0.86 |
+| Drainage F1 | 0.67 |
+
+Drainage was the hardest category by F1. The notebook also assigns a separate urgency label using keyword rules. The accuracy and F1 scores above measure **service category classification**.
+
+To train and export the classifier, open `01_civicmodel.ipynb` in Colab and run the notebook. The export cell downloads a ZIP containing `gridline_ai.py` and `gridline_classifier.joblib`.
+
+## Dispatch demo
 
 In the demo, a crew is travelling to a pothole when a water leak is reported at minute 3. Gridline redirects the qualified crew and the repair starts at minute 4. With first-come, first-served dispatch, the same repair starts at minute 28.
 
@@ -12,7 +26,7 @@ In the demo, a crew is travelling to a pothole when a water leak is reported at 
 | Urgent repairs unstarted at shift end | 1.73 per shift | 1.17 per shift |
 | Crew travel | 122.0 km per shift | 115.5 km per shift |
 
-These figures come from **30 simulated shifts**. The demo uses a captured classification by default. The notebook includes a separate live Prune option that requires credentials.
+These figures come from **30 simulated shifts**. The default demo uses a captured classification. The separate live Prune option requires credentials.
 
 ## Run the dispatch demo
 
@@ -47,7 +61,7 @@ cd backend
 python -m venv .venv
 ```
 
-Activate it with `\.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS or Linux. Then install the dependencies.
+Activate it with `.\.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS or Linux. Then install the dependencies.
 
 ```bash
 pip install -r requirements.txt
@@ -75,7 +89,15 @@ From the website repository root, run `cd frontend` and `npm install`. Use the s
 
 ### Connect the dispatch engine
 
-Start the standalone dispatch API with `python gridline_bridge.py`. To test the dashboard, send `classified_request.json` to `POST /api/gridline/classified` and compare the response with `classified_result.json`. The response includes both policies' metrics, incident and crew states, and a dispatch event log. The website scaffold and dispatch engine can be tested independently while the integration is in progress.
+Start the standalone dispatch API from the engine directory. It defaults to port 8000, so use a different port if the website backend is already using it.
+
+```bash
+python gridline_bridge.py --port 8001
+```
+
+Test `POST /api/gridline/classified` with `classified_request.json`. The expected response in `classified_result.json` includes metrics for both policies, incident and crew states, and a dispatch event log.
+
+The classifier notebook outputs broad service categories and the urgency labels `Low`, `Medium`, `High`, and `Critical`. Before using that model for live dispatch, add a mapping from its categories to dispatch category IDs and from its urgency labels to the engine's integer scale of 1–5. Broad labels such as **Roads & Street Infrastructure** need special care because they include potholes, sidewalks, and other road issues. The bundled dispatch demo can run independently while this mapping and the website integration are being verified.
 
 ## Backend reference
 
