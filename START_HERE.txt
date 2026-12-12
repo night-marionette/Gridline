@@ -1,0 +1,33 @@
+GRIDLINE — START HERE (WINDOWS)
+
+EASIEST WAY
+1. Extract this ZIP file.
+2. Open the extracted Gridline_Integrated folder.
+3. Double-click run_gridline.bat.
+4. Wait while it installs the required packages and starts the app.
+5. Open this address in Chrome: http://127.0.0.1:8000
+6. Keep the black window open while using Gridline.
+
+If Windows says Python is missing, install Python 3.10–3.13 from:
+https://www.python.org/downloads/
+Then double-click run_gridline.bat again.
+
+TO TEST THE AI
+- Open the Civic classifier section and enter a complaint.
+- Example: A water leak is flooding one lane of the road near the school entrance.
+- Choose dispatch urgency yourself. The AI does NOT predict urgency.
+- Click Classify complaint.
+- Review the result, click Apply suggestion, then check the report form.
+- Press Dispatch only when you are happy with the details.
+
+IMPORTANT LIMITS
+- Validated AI-to-simulator mappings in this version:
+  Drainage -> Water leak
+  Roads & Street Infrastructure -> Pothole
+- Other categories and low-confidence predictions require manual review.
+- AI attention level is a keyword-based flag, not a verified emergency assessment.
+- The simulator uses demo incidents and simulated crews, not live municipal operations.
+- Voice transcription, Prune and Adaption are not connected in this package.
+
+TO STOP
+Return to the black window and press Ctrl+C.
