@@ -12,20 +12,27 @@ Gridline is a municipal dispatch simulator. It compares first-come, first-served
 2. A crew is travelling to a pothole when an urgent water leak is reported at minute 3.
 3. Open **Crew view**. Gridline redirects the crew, so repair starts at **minute 4**. Under FIFO it starts at **minute 28** in the same scenario.
 
+### The crew redirection
+
+```mermaid
+flowchart TD
+    A["Minute 0 · Crew heads to a pothole"] --> B["Minute 3 · Urgent water leak reported"]
+    B -->|Gridline redirects the crew| C["Minute 4 · Leak repair starts"]
+    B -->|FIFO keeps the original assignment| D["Minute 28 · Leak repair starts"]
+    classDef gridline fill:#d8f9ee,stroke:#148272,color:#073e35,stroke-width:2px
+    classDef fifo fill:#e8edf4,stroke:#60748c,color:#17283b
+    class C gridline
+    class D fifo
+```
+
 ## Benchmark
 
-```text
-Urgent repair wait · scale 0–30 min
-FIFO     │░░░░░░░░░░░░░░░░░░░░░░░░    │ 25.4 min
-Gridline │████████████                │ 12.5 min
-
-Urgent repairs unstarted · scale 0–2 per shift
-FIFO     │░░░░░░░░░░░░░░░░░░░░░░░░    │ 1.73 per shift
-Gridline │████████████████            │ 1.17 per shift
-
-Crew travel · scale 0–140 km per shift
-FIFO     │░░░░░░░░░░░░░░░░░░░░░░░░    │ 122.0 km
-Gridline │███████████████████████     │ 115.5 km
+```mermaid
+xychart-beta
+    title "Average urgent repair wait across 30 simulated shifts"
+    x-axis ["FIFO", "Gridline"]
+    y-axis "Minutes" 0 --> 30
+    bar [25.4, 12.5]
 ```
 
 | Metric across 30 simulated shifts | FIFO | Gridline |
@@ -37,7 +44,7 @@ Gridline │██████████████████████�
 <details>
 <summary>How the benchmark works</summary>
 
-Both policies receive the same incidents and crews in each generated shift. Wait time is measured from report to repair start, and the unstarted count records urgent incidents still waiting at shift end. Open **Open benchmark** in Gridline and select **Run benchmark** to recompute the results.
+Both policies receive the same incidents and crews in each generated shift. Wait time is measured from report to repair start, and the unstarted count records urgent incidents still waiting at shift end. Select **Open benchmark** in Gridline and select **Run benchmark** to recompute the results.
 
 </details>
 
@@ -48,7 +55,7 @@ Both policies receive the same incidents and crews in each generated shift. Wait
 
 The bundled HTML includes the map, Python simulator, and browser runtime. Dispatch, imports, and the benchmark work offline in a current browser.
 
-- **Run dispatch demo**restores the water leak scenario. The busy shift lets you try four crews and 35 incidents.
+- **Run dispatch demo** restores the water leak scenario. The busy shift lets you try four crews and 35 incidents.
 - **Civic classifier** accepts category and urgency JSON or a Colab result. For example, paste `{"category":"water_leak","urgency":4}`.
 - **Crew view** opens the dispatch log. The map depicts simulated straight-line assignments over fictional geography.
 - **Open benchmark** immediately shows the saved comparison. Use **Run benchmark** to recompute the 30 simulated shifts.
