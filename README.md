@@ -4,7 +4,7 @@
 
 An urgent leak can arrive while every crew is already assigned. Gridline classifies resident reports and simulates how dispatchers can assign or redirect crews based on skills, availability, travel time, and repair deadlines.
 
-[Run the dispatch demo](Gridline-Colab.ipynb) · [Explore the complaint classifier](01_civicmodel.ipynb) · [Developer setup](#developer-setup)
+[See the dispatch demo](#watch-the-crew-redirect) · [Explore the complaint classifier](01_civicmodel.ipynb) · [Developer setup](#developer-setup)
 
 ## Watch the crew redirect
 
@@ -12,23 +12,24 @@ A crew is travelling to a pothole when a water leak is reported at minute 3. The
 
 ```mermaid
 flowchart TD
-    Report["Minute 3 · Water leak reported"]
-    Report --> Gridline["Gridline redirects the crew"]
-    Report --> FIFO["FIFO keeps the crew on the pothole"]
-    Gridline --> Early["Minute 4 · Leak repair starts"]
-    FIFO --> Late["Minute 28 · Leak repair starts"]
+    Report("Minute 3 · Water leak reported")
+    Report --> Gridline("Gridline redirects the crew")
+    Report --> FIFO("FIFO keeps the crew on the pothole")
+    Gridline --> Early("Minute 4 · Leak repair starts")
+    FIFO --> Late("Minute 28 · Leak repair starts")
 ```
 
 ## What changed across 30 simulated shifts
 
-Both policies received the same incidents and crew availability in every shift.
+Both policies received the same incidents and crew availability in every shift. The upper curve is Gridline. Each point shows the share of all 294 urgent incidents whose repairs had started within that many minutes of being reported. At 20 minutes, Gridline had started **76.2%** versus **44.9%** for FIFO.
 
 ```mermaid
 xychart-beta
-    title "Average wait for urgent repairs across 30 simulated shifts"
-    x-axis ["FIFO", "Gridline"]
-    y-axis "Minutes" 0 --> 30
-    bar [25.4, 12.5]
+    title "How quickly urgent repairs got started"
+    x-axis "Minutes after the report" 0 --> 60
+    y-axis "Urgent incidents started (%)" 0 --> 100
+    line [0.0, 15.3, 44.2, 66.0, 76.2, 82.3, 85.4, 86.1, 86.4, 86.4, 86.4, 87.4, 87.8]
+    line [0.0, 7.8, 23.5, 36.4, 44.9, 51.0, 57.1, 63.3, 66.3, 70.1, 72.1, 73.8, 75.5]
 ```
 
 | Metric | FIFO | Gridline |
@@ -44,18 +45,32 @@ Response time is measured from report to repair start. The unstarted count shows
 The classifier uses the words and phrases in a report to predict one of **seven service categories**. It recorded **90.66% category accuracy** on **24,830 held-out reports** from San Diego's Get It Done dataset. The model uses TF-IDF and logistic regression. A separate set of keyword rules assigns urgency.
 
 ```mermaid
-xychart-beta horizontal
-    title "F1 score by service category"
-    x-axis ["Waste", "Traffic", "Graffiti", "Roads", "Lighting", "Parks", "Drainage"]
-    y-axis "F1 score" 0 --> 1
-    bar [0.96, 0.90, 0.89, 0.88, 0.87, 0.85, 0.67]
+pie showData
+    title Category predictions on 24,830 held-out reports
+    "Correct category" : 22511
+    "Incorrect category" : 2319
 ```
 
 F1 combines how often a category prediction is correct with how many examples of that category the classifier finds. Macro F1 was **0.86**, with each category weighted equally. **Drainage** was the hardest category. These scores measure category prediction.
 
+<details>
+<summary>F1 score by service category</summary>
+
+| Category | F1 |
+| --- | ---: |
+| Waste & Sanitation | 0.96 |
+| Traffic Systems | 0.90 |
+| Graffiti | 0.89 |
+| Roads & Street Infrastructure | 0.88 |
+| Lighting | 0.87 |
+| Parks & Public Spaces | 0.85 |
+| Drainage | 0.67 |
+
+</details>
+
 ## Try it
 
-- **Dispatch demo:** Open [Gridline-Colab.ipynb](Gridline-Colab.ipynb) in Colab and choose **Runtime → Run all**. It shows the redirect and exports the timeline, chart, and JSON results.
+- **Dispatch demo:** Open `Gridline-Colab.ipynb` in Colab and choose **Runtime → Run all**. It shows the redirect and exports the timeline, chart, and JSON results.
 - **Classifier:** Open [01_civicmodel.ipynb](01_civicmodel.ipynb) to review training, evaluation, and error analysis, or export the model.
 - **Local engine:** With Python 3.10 or newer, run:
 
