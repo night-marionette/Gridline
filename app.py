@@ -1,5 +1,6 @@
 
 """Gridline web server with local classification and optional Prune/Gemini explanation."""
+
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -27,6 +28,7 @@ PRUNE_MODEL = os.environ.get(
 
 def get_prune_explanation(report, result):
     """Get an optional explanation from Gemini through Prune."""
+
     api_key = os.environ.get("PRUNE_API_KEY", "").strip()
 
     if not api_key:
@@ -42,7 +44,8 @@ def get_prune_explanation(report, result):
         f"Predicted category: {result.get('predicted_category')}\n"
         f"Model score (not a calibrated probability): {result.get('score')}\n"
         f"Attention indicator (keyword-based): {result.get('attention_level')}\n"
-        f"Detected reason keywords: {', '.join(map(str, reasons)) if reasons else 'none'}"
+        f"Detected reason keywords: "
+        f"{', '.join(map(str, reasons)) if reasons else 'none'}"
     )
 
     body = json.dumps({
@@ -50,9 +53,15 @@ def get_prune_explanation(report, result):
         "messages": [
             {
                 "role": "system",
-                "content": "Be concise and factual. Never assign dispatch urgency."
+                "content": (
+                    "Be concise and factual. "
+                    "Never assign dispatch urgency."
+                )
             },
-            {"role": "user", "content": prompt},
+            {
+                "role": "user",
+                "content": prompt
+            },
         ],
         "temperature": 0.2,
         "max_tokens": 140,
@@ -72,17 +81,26 @@ def get_prune_explanation(report, result):
     try:
         with urlopen(request, timeout=18) as response:
             data = json.loads(response.read().decode("utf-8"))
+
     except HTTPError as exc:
-        detail = exc.read(1200).decode("utf-8", errors="replace")
+        detail = exc.read(1200).decode(
+            "utf-8", errors="replace"
+        )
         raise RuntimeError(
             f"Prune request failed (HTTP {exc.code}): {detail[:500]}"
         ) from exc
+
     except (URLError, TimeoutError) as exc:
-        raise RuntimeError("Prune could not be reached.") from exc
+        raise RuntimeError(
+            f"Prune could not be reached: {str(exc)[:300]}"
+        ) from exc
 
     choices = data.get("choices") or []
+
     if not choices:
-        raise RuntimeError("Prune returned no explanation.")
+        raise RuntimeError(
+            f"Prune returned no explanation. Response: {str(data)[:500]}"
+        )
 
     message = choices[0].get("message", {}).get("content", "")
 
@@ -96,7 +114,9 @@ def get_prune_explanation(report, result):
     explanation = str(message).strip()
 
     if not explanation:
-        raise RuntimeError("Prune returned an empty explanation.")
+        raise RuntimeError(
+            f"Prune returned an empty explanation. Response: {str(data)[:500]}"
+        )
 
     return explanation, data.get("prune_metadata")
 
@@ -104,18 +124,30 @@ def get_prune_explanation(report, result):
 class GridlineHandler(SimpleHTTPRequestHandler):
 
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(ROOT), **kwargs)
+        super().__init__(
+            *args,
+            directory=str(ROOT),
+            **kwargs
+        )
 
     def _json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
+
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header(
+            "Content-Type",
+            "application/json; charset=utf-8"
+        )
+        self.send_header(
+            "Content-Length",
+            str(len(body))
+        )
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
+
         if self.path == "/api/ai/health":
             return self._json(200, {
                 "local_ready": True,
@@ -140,29 +172,42 @@ class GridlineHandler(SimpleHTTPRequestHandler):
 
         if self.path == "/api/ai/transcribe":
             return self._json(501, {
-                "error": "Voice transcription is not connected. Please type the report."
+                "error": (
+                    "Voice transcription is not connected. "
+                    "Please type the report."
+                )
             })
 
         if self.path != "/api/ai/review":
-            return self._json(404, {"error": "Endpoint not found."})
+            return self._json(404, {
+                "error": "Endpoint not found."
+            })
 
         try:
-            length = int(self.headers.get("Content-Length", "0"))
+            length = int(
+                self.headers.get("Content-Length", "0")
+            )
 
             if length <= 0 or length > 20000:
                 return self._json(413, {
-                    "error": "Please send a report under 2,000 characters."
+                    "error": (
+                        "Please send a report under 2,000 characters."
+                    )
                 })
 
             payload = json.loads(
                 self.rfile.read(length).decode("utf-8")
             )
 
-            report = str(payload.get("report", "")).strip()
+            report = str(
+                payload.get("report", "")
+            ).strip()
 
             if not report or len(report) > 2000:
                 return self._json(400, {
-                    "error": "Enter a report between 1 and 2,000 characters."
+                    "error": (
+                        "Enter a report between 1 and 2,000 characters."
+                    )
                 })
 
             # Gridline's trained local model remains the classifier.
@@ -177,15 +222,21 @@ class GridlineHandler(SimpleHTTPRequestHandler):
                 urgency = 0
 
             suggestion = None
+
             message = (
                 "This category has no validated simulator mapping, "
                 "so it needs manual review."
             )
 
-            if result.get("review_status") == "Automatic Prediction" and mapped:
+            if (
+                result.get("review_status") == "Automatic Prediction"
+                and mapped
+            ):
                 if urgency < 1 or urgency > 5:
                     return self._json(400, {
-                        "error": "Choose a dispatch urgency from 1 to 5."
+                        "error": (
+                            "Choose a dispatch urgency from 1 to 5."
+                        )
                     })
 
                 suggestion = {
@@ -205,20 +256,24 @@ class GridlineHandler(SimpleHTTPRequestHandler):
                 "message": message,
             }
 
-            # Prune is optional. If it fails, the local result still works.
+            # Prune is optional. Local classification still works if it fails.
             if payload.get("provider") == "prune":
                 try:
                     explanation, metadata = get_prune_explanation(
                         report, result
                     )
+
                     response_payload["prune_explanation"] = explanation
                     response_payload["prune_metadata"] = metadata
 
                 except Exception as exc:
-                    print(f"[Gridline] Prune unavailable: {exc}")
+                    print(
+                        f"[Gridline] Prune unavailable: {exc}"
+                    )
+
+                    # Temporary diagnostic: show the actual error.
                     response_payload["prune_error"] = (
-                        "Prune could not provide its extra explanation. "
-                        "The Gridline classification is still available."
+                        f"Prune error: {str(exc)[:500]}"
                     )
 
             return self._json(200, response_payload)
@@ -229,9 +284,14 @@ class GridlineHandler(SimpleHTTPRequestHandler):
             })
 
         except Exception as exc:
-            print(f"[Gridline] Classification error: {exc}")
+            print(
+                f"[Gridline] Classification error: {exc}"
+            )
+
             return self._json(500, {
-                "error": "The classifier could not process this report."
+                "error": (
+                    "The classifier could not process this report."
+                )
             })
 
     def log_message(self, fmt, *args):
@@ -239,10 +299,16 @@ class GridlineHandler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="127.0.0.1")
+
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1"
+    )
+
     parser.add_argument(
         "--port",
         type=int,
@@ -256,11 +322,15 @@ if __name__ == "__main__":
         GridlineHandler
     )
 
-    print(f"Gridline is running on port {args.port}")
+    print(
+        f"Gridline is running on port {args.port}"
+    )
 
     try:
         server.serve_forever()
+
     except KeyboardInterrupt:
         print("\nGridline server stopped.")
+
     finally:
         server.server_close()
