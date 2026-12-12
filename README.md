@@ -1,43 +1,79 @@
 # Gridline
 
-Gridline helps municipal dispatchers decide which incident needs attention first and which crew can respond. A resident reports a problem, a classifier suggests a category and urgency, and the dispatch simulator weighs crew skills, availability, distance, and deadlines.
+**Send the right crew where it matters most.**
 
-## Complaint classifier
+An urgent leak can arrive while every crew is already assigned. Gridline classifies resident reports and simulates how dispatchers can assign or redirect crews based on skills, availability, travel time, and repair deadlines.
 
-The [classifier notebook](01_civicmodel.ipynb) trains a text model on public [San Diego Get It Done reports](https://seshat.datasd.org/get_it_done_reports/get_it_done_requests_closed_2026_datasd.csv). It uses TF-IDF to turn report text into features and logistic regression to predict one of seven service categories. After cleaning and deduplicating the reports, the notebook splits the 124,150 examples into 99,320 training reports and 24,830 held-out test reports.
+[Run the dispatch demo](Gridline-Colab.ipynb) · [Explore the complaint classifier](01_civicmodel.ipynb) · [Developer setup](#developer-setup)
 
-| Classification metric | Held-out result |
-| --- | ---: |
-| Accuracy | 90.66% |
-| Macro F1 | 0.86 |
-| Drainage F1 | 0.67 |
+## Watch the crew redirect
 
-Drainage was the hardest category by F1. The notebook also assigns a separate urgency label using keyword rules. The accuracy and F1 scores above measure **service category classification**.
+A crew is travelling to a pothole when a water leak is reported at minute 3. The response deadline is minute 5. **Gridline redirects the crew and starts the repair 1 minute after the report. First-come, first-served (FIFO) dispatch takes 25 minutes.**
 
-To train and export the classifier, open `01_civicmodel.ipynb` in Colab and run the notebook. The export cell downloads a ZIP containing `gridline_ai.py` and `gridline_classifier.joblib`.
+```mermaid
+flowchart TD
+    Report["Minute 3 · Water leak reported"]
+    Report --> Gridline["Gridline redirects the crew"]
+    Report --> FIFO["FIFO keeps the crew on the pothole"]
+    Gridline --> Early["Minute 4 · Leak repair starts"]
+    FIFO --> Late["Minute 28 · Leak repair starts"]
+```
 
-## Dispatch demo
+## What changed across 30 simulated shifts
 
-In the demo, a crew is travelling to a pothole when a water leak is reported at minute 3. Gridline redirects the qualified crew and the repair starts at minute 4. With first-come, first-served dispatch, the same repair starts at minute 28.
+Both policies received the same incidents and crew availability in every shift.
 
-| Metric | First-come, first-served | Gridline |
+```mermaid
+xychart-beta
+    title "Average wait for urgent repairs across 30 simulated shifts"
+    x-axis ["FIFO", "Gridline"]
+    y-axis "Minutes" 0 --> 30
+    bar [25.4, 12.5]
+```
+
+| Metric | FIFO | Gridline |
 | --- | ---: | ---: |
-| Average wait for urgent repairs that started | 25.4 min | 12.5 min |
-| Urgent repairs unstarted at shift end | 1.73 per shift | 1.17 per shift |
-| Crew travel | 122.0 km per shift | 115.5 km per shift |
+| Average wait for urgent repairs that started | 25.4 min | **12.5 min** |
+| Urgent repairs unstarted at shift end | 1.73 per shift | **1.17 per shift** |
+| Crew travel | 122.0 km per shift | **115.5 km per shift** |
 
-These figures come from **30 simulated shifts**. The default demo uses a captured classification. The separate live Prune option requires credentials.
+Response time is measured from report to repair start. The unstarted count shows how many urgent incidents were still waiting at shift end. These are simulation results.
 
-## Run the dispatch demo
+## How Gridline reads a report
 
-Open `Gridline-Colab.ipynb` in Google Colab and select **Runtime → Run all**. The notebook shows the dispatch timeline and comparison charts, then exports JSON, CSV, and PNG files.
+The classifier uses the words and phrases in a report to predict one of **seven service categories**. It recorded **90.66% category accuracy** on **24,830 held-out reports** from San Diego's Get It Done dataset. The model uses TF-IDF and logistic regression. A separate set of keyword rules assigns urgency.
 
-If you have the standalone Python engine files, run the same example from their directory with Python 3.10 or newer.
+```mermaid
+xychart-beta horizontal
+    title "F1 score by service category"
+    x-axis ["Waste", "Traffic", "Graffiti", "Roads", "Lighting", "Parks", "Drainage"]
+    y-axis "F1 score" 0 --> 1
+    bar [0.96, 0.90, 0.89, 0.88, 0.87, 0.85, 0.67]
+```
+
+F1 combines how often a category prediction is correct with how many examples of that category the classifier finds. Macro F1 was **0.86**, with each category weighted equally. **Drainage** was the hardest category. These scores measure category prediction.
+
+## Try it
+
+- **Dispatch demo:** Open [Gridline-Colab.ipynb](Gridline-Colab.ipynb) in Colab and choose **Runtime → Run all**. It shows the redirect and exports the timeline, chart, and JSON results.
+- **Classifier:** Open [01_civicmodel.ipynb](01_civicmodel.ipynb) to review training, evaluation, and error analysis, or export the model.
+- **Local engine:** With Python 3.10 or newer, run:
 
 ```bash
 python gridline.py run example_scenario.json
 python -m unittest -v
 ```
+
+The default dispatch demo uses a captured classification. The notebook includes an optional live Prune cell that requires credentials. Connecting the trained classifier to live dispatch still requires mapping its broad categories and text urgency labels to the API format. [Developer setup and integration notes](#developer-setup)
+
+## Developer setup
+
+<details>
+<summary>Classifier, website and API setup</summary>
+
+## Classifier setup
+
+Open `01_civicmodel.ipynb` in Colab. The notebook uses public [San Diego Get It Done reports](https://seshat.datasd.org/get_it_done_reports/get_it_done_requests_closed_2026_datasd.csv). After cleaning and deduplicating the reports, it splits 124,150 records into 99,320 training and 24,830 held-out test reports. Its export cell downloads a ZIP with `gridline_ai.py` and `gridline_classifier.joblib`.
 
 ## Website scaffold
 
@@ -336,3 +372,4 @@ def create_access_token(user_id: int):
 
 </details>
 
+</details>
